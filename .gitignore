@@ -1,0 +1,16 @@
+# artefakty kompilacji FPC
+build/
+build2/
+build3/
+build4/
+backup/
+lib/
+*.exe
+*.o
+*.obj
+*.ppu
+*.a
+*.compiled
+
+# sesja Lazarusa
+*.lps
