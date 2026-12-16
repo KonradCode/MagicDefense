@@ -5,7 +5,7 @@ Taktyczna gra strategiczna typu **tower defense** dla Windows, napisana w
 
 Wrogowie (gobliny, orki, wilki, trole, cienie i smoki) maszerują wyznaczoną
 trasą od portalu do zamka. Bronią królestwa są **wieże broni białej**
-(rycerz, berserker) oraz **wieże magii** (mag ognia, mag lodu, archimago).
+(rycerz, berserker) oraz **wieże magii** (mag ognia, mag lodu, archimag).
 
 ## Wymagania
 
@@ -64,8 +64,8 @@ MagiaIObrona.exe
 ### Wrogowie
 
 Goblin, Ork, Wilk, Trol, Cień oraz Smok (boss co 5. falę).
-Każda fala ma rosnące HP i przyspieszenie; skład fal jest mieszaniny
-losowanej, więc gra nie jest przewidywalna.
+Każda fala ma rosnące HP i przyspieszenie; skład fal jest mieszany
+losowo, więc gra nie jest przewidywalna.
 
 ## Sterowanie
 
