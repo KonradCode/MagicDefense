@@ -37,8 +37,8 @@ type
     procedure DrawMap(C: TCanvas);
     procedure DrawEnemy(C: TCanvas; e: TEnemy);
     procedure DrawTower(C: TCanvas; t: TTower);
-    procedure DrawTowerIcon(C: TCanvas; cx, cy: Integer; k: TTowerKind;
-      lvl: Integer; pulse: Double);
+    procedure DrawTowerChar(C: TCanvas; cx, cy: Integer; k: TTowerKind;
+      lvl: Integer; phase: Double);
     procedure DrawEffect(C: TCanvas; ef: TEffect);
     procedure DrawPanel(C: TCanvas);
     procedure DrawOverlay(C: TCanvas);
@@ -522,129 +522,368 @@ end;
 
 { ---------------- rysowanie gry ---------------- }
 
-procedure TMainForm.DrawTowerIcon(C: TCanvas; cx, cy: Integer; k: TTowerKind;
-  lvl: Integer; pulse: Double);
+{ ---------------- izometryczne postacie wiez ---------------- }
+
+{ platforma izometryczna - romb z boczna scianka }
+procedure IsoPlatform(C: TCanvas; cx, cy: Integer);
 var
-  info: TTowerInfo;
-  col: TColor;
-  i: Integer;
-  TP: array[0..4] of TPoint;
+  P: array[0..3] of TPoint;
 begin
-  info := TowerTable[k];
-  col := info.Color;
-  if pulse > 0 then col := Shade(col, 1.35);
-
-  { kamienna baza }
-  C.Pen.Style := psSolid;
-  C.Pen.Color := RGB(52, 52, 60);
+  C.Pen.Style := psClear;
   C.Brush.Style := bsSolid;
-  C.Brush.Color := RGB(92, 92, 102);
-  C.RoundRect(cx - 16, cy - 16, cx + 16, cy + 16, 6, 6);
-  C.Brush.Color := Shade(col, 0.62);
-  C.Ellipse(cx - 12, cy - 12, cx + 12, cy + 12);
+  { lewa scianka }
+  C.Brush.Color := RGB(70, 70, 80);
+  P[0] := Point(cx - 16, cy);
+  P[1] := Point(cx, cy + 8);
+  P[2] := Point(cx, cy + 14);
+  P[3] := Point(cx - 16, cy + 6);
+  C.Polygon(P);
+  { prawa scianka }
+  C.Brush.Color := RGB(92, 92, 104);
+  P[0] := Point(cx, cy + 8);
+  P[1] := Point(cx + 16, cy);
+  P[2] := Point(cx + 16, cy + 6);
+  P[3] := Point(cx, cy + 14);
+  C.Polygon(P);
+  { wierzch }
+  C.Brush.Color := RGB(122, 122, 136);
+  P[0] := Point(cx, cy - 8);
+  P[1] := Point(cx + 16, cy);
+  P[2] := Point(cx, cy + 8);
+  P[3] := Point(cx - 16, cy);
+  C.Polygon(P);
+  C.Pen.Style := psSolid;
+end;
 
+procedure TMainForm.DrawTowerChar(C: TCanvas; cx, cy: Integer; k: TTowerKind;
+  lvl: Integer; phase: Double);
+var
+  col, robe: TColor;
+  P4: array[0..3] of TPoint;
+  py, by, bob, fr: Integer;
+  a, tx, ty: Double;
+  i: Integer;
+begin
+  py := cy + 6;                 { srodek platformy }
+  by := py - 2;                 { linia stopek }
+  if phase <= 0 then
+    bob := Round(Sin(FGame.Time * 2.2 + Ord(k) * 1.7))
+  else
+    bob := 0;
+  Inc(by, bob);
+  col := TowerTable[k].Color;
+  if phase > 0 then col := Shade(col, 1.2);
+
+  IsoPlatform(C, cx, py);
+
+  C.Brush.Style := bsSolid;
+  C.Pen.Style := psSolid;
   case k of
     tkRycerz:
       begin
-        { miecz - broń biała }
+        { peleryna od lvl 2 }
+        if lvl >= 2 then
+        begin
+          C.Brush.Color := RGB(60, 80, 130);
+          P4[0] := Point(cx - 6, by - 13);
+          P4[1] := Point(cx + 6, by - 13);
+          P4[2] := Point(cx + 7, by);
+          P4[3] := Point(cx - 7, by);
+          C.Polygon(P4);
+        end;
+        { nogi }
+        C.Brush.Color := Shade(col, 0.55);
+        C.Rectangle(cx - 4, by - 4, cx - 1, by);
+        C.Rectangle(cx + 1, by - 4, cx + 4, by);
+        { korpus }
+        C.Brush.Color := col;
+        C.Rectangle(cx - 5, by - 14, cx + 5, by - 3);
+        { naramienniki od lvl 3 }
+        if lvl >= 3 then
+        begin
+          C.Brush.Color := RGB(200, 205, 220);
+          C.Ellipse(cx - 7, by - 15, cx - 2, by - 11);
+          C.Ellipse(cx + 2, by - 15, cx + 7, by - 11);
+        end;
+        { helma z szpara }
+        C.Brush.Color := Shade(col, 1.35);
+        C.Ellipse(cx - 4, by - 21, cx + 4, by - 13);
+        C.Brush.Color := RGB(30, 30, 36);
+        C.Rectangle(cx, by - 18, cx + 4, by - 16);
+        { pioro od lvl 3 }
+        if lvl >= 3 then
+        begin
+          C.Brush.Color := RGB(220, 70, 70);
+          P4[0] := Point(cx, by - 21);
+          P4[1] := Point(cx - 2, by - 27);
+          P4[2] := Point(cx + 3, by - 26);
+          P4[3] := P4[0];
+          C.Polygon(P4);
+        end;
+        { miecz: spoczywa pionowo, atak - ciecie po łuku }
+        if phase > 0 then
+          a := -2.0 + 3.0 * phase
+        else
+          a := -0.35;
         C.Pen.Color := RGB(232, 236, 245);
-        C.Pen.Width := 3;
-        C.MoveTo(cx, cy - 10);
-        C.LineTo(cx, cy + 6);
         C.Pen.Width := 2;
-        C.MoveTo(cx - 6, cy + 3);
-        C.LineTo(cx + 6, cy + 3);
-        C.Pen.Style := psClear;
-        C.Brush.Color := RGB(232, 236, 245);
-        TP[0] := Point(cx, cy - 14);
-        TP[1] := Point(cx - 3, cy - 9);
-        TP[2] := Point(cx + 3, cy - 9);
-        TP[3] := TP[0];
-        TP[4] := TP[0]; { Polygon czyta cala tablice - piaty punkt musi byc spelniony }
-        C.Polygon(TP);
-        C.Pen.Style := psSolid;
+        C.MoveTo(cx + 6, by - 11);
+        C.LineTo(Round(cx + 6 + Sin(a) * 13), Round(by - 11 - Cos(a) * 13));
         C.Pen.Width := 1;
+        C.Pen.Color := RGB(150, 120, 60);
+        C.MoveTo(Round(cx + 6 + Cos(a) * 3), Round(by - 11 + Sin(a) * 3));
+        C.LineTo(Round(cx + 6 - Cos(a) * 3), Round(by - 11 - Sin(a) * 3));
       end;
     tkBerserk:
       begin
-        { topór - broń biała }
+        { nogi }
+        C.Brush.Color := RGB(90, 60, 40);
+        C.Rectangle(cx - 4, by - 4, cx - 1, by);
+        C.Rectangle(cx + 1, by - 4, cx + 4, by);
+        { tors }
+        C.Brush.Color := RGB(226, 178, 138);
+        P4[0] := Point(cx - 6, by - 13);
+        P4[1] := Point(cx + 6, by - 13);
+        P4[2] := Point(cx + 5, by - 3);
+        P4[3] := Point(cx - 5, by - 3);
+        C.Polygon(P4);
+        { malunek wojowniczy od lvl 3 }
+        if lvl >= 3 then
+        begin
+          C.Pen.Color := RGB(180, 40, 40);
+          C.MoveTo(cx - 3, by - 10);
+          C.LineTo(cx + 1, by - 6);
+          C.MoveTo(cx + 3, by - 10);
+          C.LineTo(cx - 1, by - 6);
+        end;
+        { furo na barkach od lvl 2 }
+        if lvl >= 2 then
+        begin
+          C.Brush.Color := RGB(110, 74, 44);
+          P4[0] := Point(cx - 7, by - 14);
+          P4[1] := Point(cx + 7, by - 14);
+          P4[2] := Point(cx + 4, by - 9);
+          P4[3] := Point(cx - 4, by - 9);
+          C.Polygon(P4);
+        end;
+        { glowy; od lvl 3 helma z rogami }
+        C.Brush.Color := RGB(226, 178, 138);
+        C.Ellipse(cx - 4, by - 20, cx + 4, by - 12);
+        if lvl >= 3 then
+        begin
+          C.Brush.Color := RGB(225, 220, 205);
+          P4[0] := Point(cx - 4, by - 18);
+          P4[1] := Point(cx - 8, by - 24);
+          P4[2] := Point(cx - 2, by - 20);
+          P4[3] := P4[0];
+          C.Polygon(P4);
+          P4[0] := Point(cx + 4, by - 18);
+          P4[1] := Point(cx + 8, by - 24);
+          P4[2] := Point(cx + 2, by - 20);
+          P4[3] := P4[0];
+          C.Polygon(P4);
+        end;
+        { topor: na barku; atak - pelny obrot wokół postaci }
+        if phase > 0 then
+          a := phase * 2 * Pi - 1.5
+        else
+          a := -0.9;
+        tx := cx + Cos(a) * 12;
+        ty := by - 9 + Sin(a) * 12;
         C.Pen.Color := RGB(150, 100, 60);
-        C.Pen.Width := 3;
-        C.MoveTo(cx - 8, cy + 9);
-        C.LineTo(cx + 5, cy - 8);
+        C.Pen.Width := 2;
+        C.MoveTo(cx, by - 9);
+        C.LineTo(Round(tx), Round(ty));
         C.Pen.Width := 1;
-        C.Pen.Style := psClear;
         C.Brush.Color := RGB(225, 228, 238);
-        TP[0] := Point(cx + 4, cy - 11);
-        TP[1] := Point(cx + 12, cy - 5);
-        TP[2] := Point(cx + 7, cy + 2);
-        TP[3] := Point(cx + 1, cy - 4);
-        TP[4] := TP[0]; { Polygon czyta cala tablice - piaty punkt musi byc spelniony }
-        C.Polygon(TP);
-        TP[0] := Point(cx - 5, cy - 2);
-        TP[1] := Point(cx - 11, cy + 3);
-        TP[2] := Point(cx - 5, cy + 8);
-        TP[3] := Point(cx - 1, cy + 3);
-        TP[4] := TP[0]; { Polygon czyta cala tablice - piaty punkt musi byc spelniony }
-        C.Polygon(TP);
+        C.Pen.Style := psClear;
+        P4[0] := Point(Round(tx + Cos(a) * 5), Round(ty + Sin(a) * 5));
+        P4[1] := Point(Round(tx + Cos(a) * 5 + Sin(a) * 3),
+          Round(ty + Sin(a) * 5 - Cos(a) * 3));
+        P4[2] := Point(Round(tx - Cos(a) * 5 + Sin(a) * 3),
+          Round(ty - Sin(a) * 5 - Cos(a) * 3));
+        P4[3] := Point(Round(tx - Cos(a) * 5), Round(ty - Sin(a) * 5));
+        C.Polygon(P4);
         C.Pen.Style := psSolid;
       end;
     tkOgien:
       begin
-        C.Pen.Style := psClear;
-        C.Brush.Color := RGB(255, 130, 25);
-        C.Ellipse(cx - 7, cy - 3, cx + 7, cy + 11);
-        C.Brush.Color := RGB(255, 205, 60);
-        TP[0] := Point(cx, cy - 13);
-        TP[1] := Point(cx - 6, cy - 1);
-        TP[2] := Point(cx + 6, cy - 1);
-        TP[3] := TP[0];
-        TP[4] := TP[0]; { Polygon czyta cala tablice - piaty punkt musi byc spelniony }
-        C.Polygon(TP);
-        C.Brush.Color := RGB(255, 240, 160);
-        C.Ellipse(cx - 3, cy + 1, cx + 3, cy + 7);
+        { szata }
+        robe := col;
+        if lvl >= 2 then robe := Shade(col, 0.8);
+        C.Brush.Color := robe;
+        P4[0] := Point(cx - 4, by - 14);
+        P4[1] := Point(cx + 4, by - 14);
+        P4[2] := Point(cx + 7, by);
+        P4[3] := Point(cx - 7, by);
+        C.Polygon(P4);
+        { pas od lvl 2 }
+        if lvl >= 2 then
+        begin
+          C.Brush.Color := RGB(120, 40, 20);
+          C.Rectangle(cx - 6, by - 8, cx + 6, by - 6);
+        end;
+        { glowy i kaptur }
+        C.Brush.Color := RGB(226, 178, 138);
+        C.Ellipse(cx - 3, by - 20, cx + 3, by - 14);
+        C.Brush.Color := Shade(robe, 0.7);
+        P4[0] := Point(cx - 5, by - 14);
+        P4[1] := Point(cx + 5, by - 14);
+        P4[2] := Point(cx + 1, by - 24);
+        P4[3] := P4[0];
+        C.Polygon(P4);
+        { korona plomieni od lvl 3 }
+        if lvl >= 3 then
+        begin
+          C.Brush.Color := RGB(255, 200, 60);
+          P4[0] := Point(cx - 3, by - 23);
+          P4[1] := Point(cx - 1, by - 28);
+          P4[2] := Point(cx + 1, by - 23);
+          P4[3] := P4[0];
+          C.Polygon(P4);
+        end;
+        { kij; przy ataku kula ognia rosnie }
+        C.Pen.Color := RGB(110, 78, 48);
         C.Pen.Style := psSolid;
+        C.MoveTo(cx + 7, by);
+        C.LineTo(cx + 7, by - 16);
+        C.Pen.Style := psClear;
+        fr := 2;
+        if phase > 0 then fr := Round(2 + 4 * Sin(phase * Pi));
+        C.Brush.Color := RGB(255, 130, 25);
+        C.Ellipse(cx + 7 - fr, by - 18 - fr, cx + 7 + fr, by - 18 + fr);
+        C.Brush.Color := RGB(255, 230, 120);
+        C.Ellipse(cx + 6, by - 19, cx + 8, by - 17);
       end;
     tkLod:
       begin
-        C.Pen.Style := psClear;
-        C.Brush.Color := RGB(150, 220, 255);
-        TP[0] := Point(cx, cy - 12);
-        TP[1] := Point(cx + 7, cy);
-        TP[2] := Point(cx, cy + 12);
-        TP[3] := Point(cx - 7, cy);
-        TP[4] := TP[0]; { Polygon czyta cala tablice - piaty punkt musi byc spelniony }
-        C.Polygon(TP);
-        C.Pen.Style := psSolid;
-        C.Pen.Color := RGB(240, 250, 255);
-        C.MoveTo(cx - 2, cy - 5);
-        C.LineTo(cx - 2, cy + 4);
-        C.MoveTo(cx - 5, cy - 1);
-        C.LineTo(cx + 2, cy - 1);
+        { szata }
+        robe := col;
+        if lvl >= 2 then robe := Shade(col, 0.85);
+        C.Brush.Color := robe;
+        P4[0] := Point(cx - 4, by - 14);
+        P4[1] := Point(cx + 4, by - 14);
+        P4[2] := Point(cx + 7, by);
+        P4[3] := Point(cx - 7, by);
+        C.Polygon(P4);
+        { bialy brzeg od lvl 2 }
+        if lvl >= 2 then
+        begin
+          C.Brush.Color := RGB(235, 245, 255);
+          C.Rectangle(cx - 7, by - 2, cx + 7, by);
+        end;
+        { glowy i kaptur }
+        C.Brush.Color := RGB(226, 178, 138);
+        C.Ellipse(cx - 3, by - 20, cx + 3, by - 14);
+        C.Brush.Color := Shade(robe, 0.7);
+        P4[0] := Point(cx - 5, by - 14);
+        P4[1] := Point(cx + 5, by - 14);
+        P4[2] := Point(cx + 1, by - 24);
+        P4[3] := P4[0];
+        C.Polygon(P4);
+        { korona lodu od lvl 3 }
+        if lvl >= 3 then
+        begin
+          C.Brush.Color := RGB(210, 240, 255);
+          P4[0] := Point(cx - 4, by - 21);
+          P4[1] := Point(cx - 2, by - 26);
+          P4[2] := Point(cx, by - 21);
+          P4[3] := P4[0];
+          C.Polygon(P4);
+          P4[0] := Point(cx, by - 22);
+          P4[1] := Point(cx + 2, by - 27);
+          P4[2] := Point(cx + 4, by - 21);
+          P4[3] := P4[0];
+          C.Polygon(P4);
+        end;
+        { krystal mrozu; przy ataku rosnie i iskry }
+        fr := 2;
+        if phase > 0 then fr := Round(3 + 3 * Sin(phase * Pi));
+        C.Brush.Color := RGB(190, 235, 255);
+        P4[0] := Point(cx + 7, by - 16 - fr);
+        P4[1] := Point(cx + 7 + fr, by - 16);
+        P4[2] := Point(cx + 7, by - 16 + fr);
+        P4[3] := Point(cx + 7 - fr, by - 16);
+        C.Polygon(P4);
+        if phase > 0 then
+        begin
+          C.Pen.Color := RGB(240, 250, 255);
+          C.Pen.Style := psSolid;
+          C.MoveTo(cx + 7 - fr - 2, by - 16);
+          C.LineTo(cx + 7 - fr - 5, by - 16);
+          C.MoveTo(cx + 7 + fr + 2, by - 16);
+          C.LineTo(cx + 7 + fr + 5, by - 16);
+          C.Pen.Style := psClear;
+        end;
       end;
     tkArch:
       begin
-        C.Pen.Style := psClear;
-        C.Brush.Color := RGB(150, 90, 220);
-        C.Ellipse(cx - 7, cy - 2, cx + 7, cy + 12);
-        C.Brush.Color := RGB(255, 230, 90);
-        TP[0] := Point(cx + 2, cy - 13);
-        TP[1] := Point(cx - 4, cy - 2);
-        TP[2] := Point(cx - 1, cy - 2);
-        TP[3] := Point(cx - 3, cy + 7);
-        TP[4] := Point(cx + 5, cy - 5);
-        C.Polygon(TP);
+        { szata }
+        robe := col;
+        C.Brush.Color := robe;
+        P4[0] := Point(cx - 4, by - 14);
+        P4[1] := Point(cx + 4, by - 14);
+        P4[2] := Point(cx + 7, by);
+        P4[3] := Point(cx - 7, by);
+        C.Polygon(P4);
+        { zlote lamowanie od lvl 2 }
+        if lvl >= 2 then
+        begin
+          C.Brush.Color := RGB(240, 210, 110);
+          C.Rectangle(cx - 7, by - 2, cx + 7, by);
+        end;
+        { glowy; od lvl 3 dluga broda }
+        C.Brush.Color := RGB(226, 178, 138);
+        C.Ellipse(cx - 3, by - 20, cx + 3, by - 14);
+        if lvl >= 3 then
+        begin
+          C.Brush.Color := RGB(235, 235, 240);
+          P4[0] := Point(cx - 3, by - 15);
+          P4[1] := Point(cx + 3, by - 15);
+          P4[2] := Point(cx, by - 8);
+          P4[3] := P4[0];
+          C.Polygon(P4);
+        end;
+        { szeroki kaptur }
+        C.Brush.Color := Shade(robe, 0.75);
+        C.Ellipse(cx - 7, by - 17, cx + 7, by - 12);
+        P4[0] := Point(cx - 4, by - 15);
+        P4[1] := Point(cx + 4, by - 15);
+        P4[2] := Point(cx + 1, by - 26);
+        P4[3] := P4[0];
+        C.Polygon(P4);
+        { gwiazda na piersi od lvl 3 }
+        if lvl >= 3 then
+        begin
+          C.Brush.Color := RGB(255, 230, 90);
+          C.Ellipse(cx - 2, by - 11, cx + 2, by - 7);
+        end;
+        { kij z kula; przy ataku bolajka }
+        C.Pen.Color := RGB(110, 78, 48);
         C.Pen.Style := psSolid;
+        C.MoveTo(cx + 7, by);
+        C.LineTo(cx + 7, by - 18);
+        C.Brush.Color := RGB(220, 170, 255);
+        C.Ellipse(cx + 5, by - 22, cx + 9, by - 18);
+        if phase > 0 then
+        begin
+          C.Pen.Color := RGB(255, 250, 190);
+          C.Pen.Width := 2;
+          C.MoveTo(cx + 7, by - 22);
+          C.LineTo(cx + 10, by - 26);
+          C.LineTo(cx + 4, by - 29);
+          C.LineTo(cx + 7, by - 30);
+          C.Pen.Width := 1;
+        end;
       end;
   end;
 
-  { pipski poziomu }
+  { pipski poziomu na przedniej krawedzi platformy }
   C.Pen.Style := psClear;
   C.Brush.Color := RGB(255, 215, 70);
-  C.Pen.Color := RGB(120, 90, 10);
   for i := 1 to lvl do
-    C.Ellipse(cx - 14 + i * 8, cy + 17, cx - 8 + i * 8, cy + 23);
-  C.Pen.Style := psSolid;
+    C.Ellipse(cx - 9 + i * 7, py + 9, cx - 5 + i * 7, py + 13);
+  C.Brush.Style := bsClear;
 end;
 
 procedure TMainForm.DrawTower(C: TCanvas; t: TTower);
@@ -653,7 +892,10 @@ var
 begin
   cx := Round(t.X);
   cy := Round(t.Y);
-  DrawTowerIcon(C, cx, cy, t.Kind, t.Level, t.AttackAnim);
+  if t.AttackAnim > 0 then
+    DrawTowerChar(C, cx, cy, t.Kind, t.Level, 1 - t.AttackAnim / 0.25)
+  else
+    DrawTowerChar(C, cx, cy, t.Kind, t.Level, 0);
   if FGame.SelectedTower = t then
   begin
     C.Pen.Color := RGB(255, 255, 255);
@@ -1173,7 +1415,7 @@ begin
       C.Pen.Color := RGB(140, 180, 240);
       C.RoundRect(R.Left, R.Top, R.Right, R.Bottom, 6, 6);
     end;
-    DrawTowerIcon(C, R.Left + 22, (R.Top + R.Bottom) div 2, TTowerKind(k), 1, 0);
+    DrawTowerChar(C, R.Left + 22, (R.Top + R.Bottom) div 2, TTowerKind(k), 1, 0);
     Txt(C, R.Left + 44, R.Top + 4, info.Name, 10, RGB(235, 235, 242), sel);
     { koszt }
     Coin(C, R.Right - 46, R.Top + 11);
